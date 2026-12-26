@@ -1,0 +1,74 @@
+name: Compilar y publicar
+
+# Cada cambio se prueba y se compila. Si la version de Cargo.toml todavia no
+# fue publicada, crea el release con OPLaser.exe.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - run: cargo test --locked
+
+  windows:
+    needs: pruebas
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preparar Rust
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --no-self-update
+          rustup default stable-x86_64-pc-windows-gnu
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Comprobar que no necesite otros archivos
+        run: |
+          objdump -p target/release/OPLaser.exe | grep "DLL Name" | sort -u
+          if objdump -p target/release/OPLaser.exe | grep -iE "DLL Name: (libgcc|libstdc|libwinpthread)"; then
+            echo "::error::El .exe depende de archivos de MinGW"; exit 1
+          fi
+      - name: Preparar la descarga
+        run: |
+          mkdir publicar
+          cp target/release/OPLaser.exe publicar/
+          cd publicar && sha256sum OPLaser.exe > OPLaser.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OPLaser
+          path: publicar/
+
+  publicar:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: OPLaser
+          path: publicar
+      - name: Publicar la version si es nueva
+        run: |
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "v$V ya esta publicada"; exit 0
+          fi
+          awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notas.md
+          printf '\n**SHA-256 de OPLaser.exe:** `%s`\n' "$(cut -d' ' -f1 publicar/OPLaser.exe.sha256)" >> notas.md
+          gh release create "v$V" publicar/OPLaser.exe publicar/OPLaser.exe.sha256 --target "$GITHUB_SHA" --title "OPLaser $V" --notes-file notas.md

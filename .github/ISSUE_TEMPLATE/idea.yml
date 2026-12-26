@@ -1,0 +1,10 @@
+name: Proponer una mejora
+description: Una función nueva o un cambio
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría que haga OPLaser?
+    validations:
+      required: true

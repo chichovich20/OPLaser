@@ -1,0 +1,29 @@
+name: Reportar un problema
+description: Algo no funciona como esperabas
+labels: [bug]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué pasó?
+      description: Contá qué estabas haciendo y qué esperabas que pasara.
+    validations:
+      required: true
+  - type: input
+    id: maquina
+    attributes:
+      label: Modelo del láser y placa
+      placeholder: "Ejemplo: Sculpfun S9, CH340"
+  - type: input
+    id: version
+    attributes:
+      label: Versión de OPLaser y de Windows
+      placeholder: "Ejemplo: 1.0.0, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: consola
+    attributes:
+      label: Texto de la Consola
+      description: En la pestaña Consola, tocá "Copiar" y pegalo acá.
+      render: text
