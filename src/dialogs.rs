@@ -189,7 +189,7 @@ impl App {
                         ui.label(egui::RichText::new(&p.name).strong());
                         match p.chip {
                             Some(c) => {
-                                ui.colored_label(Color32::from_rgb(20, 130, 40), format!("{} ✔", c));
+                                ui.colored_label(Color32::from_rgb(20, 130, 40), c);
                             }
                             None => {}
                         }
@@ -481,11 +481,26 @@ impl App {
                     ui.vertical_centered(|ui| ui.image((tex.id(), s * (300.0 / s.x))));
                     ui.add_space(6.0);
                 }
-                ui.heading("OPLaser 1.0");
+                ui.heading("OPLaser 1.0.1");
                 ui.label(tr("Free laser design and control software for GRBL engravers."));
                 ui.label(tr("Connects over USB serial (CH340, CP210x, FTDI and native USB)."));
             });
             self.show_about = open;
+        }
+        // parts of an imported file that were left out
+        if let Some(n) = self.import_note.clone() {
+            let mut open = true;
+            let mut ok = false;
+            egui::Window::new(tr("Some things were not imported")).open(&mut open).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(400.0).show(ctx, |ui| {
+                for l in n.lines() {
+                    ui.label(l);
+                    ui.add_space(3.0);
+                }
+                ok = ui.button(tr("OK")).clicked();
+            });
+            if ok || !open {
+                self.import_note = None;
+            }
         }
         // driver help
         if self.show_driver {
@@ -510,7 +525,7 @@ impl App {
                     }
                     for d in r {
                         if d.code == 0 {
-                            ui.colored_label(Color32::from_rgb(20, 130, 40), format!("✔ {}  - {}", d.name, tr("driver OK")));
+                            ui.colored_label(Color32::from_rgb(20, 130, 40), format!("{}  - {}", d.name, tr("driver OK")));
                         } else {
                             let what = match d.driver {
                                 UsbDriver::Ch340 => tr("install the CH340 driver"),

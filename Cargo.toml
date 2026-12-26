@@ -1,9 +1,9 @@
 [package]
 name = "oplaser"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "Programa gratuito para diseñar y grabar con láseres GRBL"
-license = "MIT"
+license = "MIT AND MPL-2.0"
 repository = "https://github.com/chichovich20/OPLaser"
 readme = "README.md"
 
@@ -15,6 +15,7 @@ path = "src/main.rs"
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "accesskit"] }
 geo = "0.33.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif"] }
+miniz_oxide = "0.8.9"
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

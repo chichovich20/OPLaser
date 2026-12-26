@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.1
+
+- Importa archivos de CorelDRAW (`.cdr`). Probado con archivos de las versiones 11 a 2021. Los textos hay que convertirlos a curvas antes de guardar (Ctrl+Q).
+- Avisa qué partes de un archivo CDR no se pudieron importar.
+
 ## 1.0.0
 
 Primera versión pública.

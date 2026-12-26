@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 // ---------------- SVG ----------------
 
-fn nearest_layer(rgb: [u8; 3]) -> usize {
+pub fn nearest_layer(rgb: [u8; 3]) -> usize {
     let mut best = 0;
     let mut bd = i64::MAX;
     for (i, c) in PALETTE.iter().enumerate() {

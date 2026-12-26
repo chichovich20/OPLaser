@@ -200,6 +200,8 @@ pub struct App {
     pub offset_dist: f64,
     pub offset_outward: bool,
     pub offset_delete: bool,
+    /// What an imported file has that could not be imported.
+    pub import_note: Option<String>,
     pub usb_scan: Option<Arc<Mutex<Option<Vec<grbl::UsbDevice>>>>>,
     pub usb_result: Option<Vec<grbl::UsbDevice>>,
     pub probe: Option<Arc<Mutex<Option<Vec<(String, Option<String>)>>>>>,
@@ -361,6 +363,7 @@ impl App {
             offset_dist: 2.0,
             offset_outward: true,
             offset_delete: false,
+            import_note: None,
             usb_scan: None,
             usb_result: None,
             probe: None,
@@ -939,9 +942,10 @@ impl App {
 
     pub fn import_dialog(&mut self) {
         if let Some(p) = rfd::FileDialog::new()
-            .add_filter(tr("All supported"), &["svg", "dxf", "png", "jpg", "jpeg", "bmp", "gif", "obl"])
+            .add_filter(tr("All supported"), &["svg", "dxf", "cdr", "png", "jpg", "jpeg", "bmp", "gif", "obl"])
             .add_filter("SVG", &["svg"])
             .add_filter("DXF", &["dxf"])
+            .add_filter("CorelDRAW", &["cdr"])
             .add_filter(tr("Images"), &["png", "jpg", "jpeg", "bmp", "gif"])
             .pick_file()
         {
@@ -953,9 +957,18 @@ impl App {
         let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
         match ext.as_str() {
             "obl" => self.replace_doc(Replace::Load(p)),
-            "svg" | "dxf" => {
+            "svg" | "dxf" | "cdr" => {
+                let mut note = None;
                 let res = if ext == "svg" {
                     std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| import::import_svg(&d))
+                } else if ext == "cdr" {
+                    std::fs::read(&p).map_err(|e| e.to_string()).and_then(|d| crate::cdr::import_cdr(&d).map_err(|e| tr(e).to_string())).and_then(|d| {
+                        note = cdr_note(&d);
+                        if d.shapes.is_empty() {
+                            return Err(note.take().unwrap_or_else(|| tr("the drawing is empty").into()));
+                        }
+                        Ok(d.shapes.into_iter().map(|(c, polys)| (import::nearest_layer(c), polys)).collect())
+                    })
                 } else {
                     std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|d| import::import_dxf(&d))
                 };
@@ -972,6 +985,10 @@ impl App {
                             self.sel.insert(id);
                         }
                         self.place_selection_in_view();
+                        if let Some(n) = note {
+                            self.log(&n);
+                            self.import_note = Some(n);
+                        }
                     }
                     Err(e) => self.flash(format!("{}: {}", tr("Import failed"), e)),
                 }
@@ -1478,6 +1495,25 @@ impl App {
             None => "OPLaser".into(),
         }
     }
+}
+
+/// Tells what a CorelDRAW file has that was not imported.
+fn cdr_note(d: &crate::cdr::CdrDrawing) -> Option<String> {
+    let mut n = vec![];
+    if d.texts > 0 {
+        n.push(format!("{} {}", tr("Texts that were not imported:"), d.texts));
+        n.push(tr("In CorelDRAW, select everything, convert it to curves (Ctrl+Q), save and import again.").to_string());
+    }
+    if d.images > 0 {
+        n.push(format!("{} {}", tr("Images that were not imported:"), d.images));
+    }
+    if d.others > 0 {
+        n.push(format!("{} {}", tr("Other objects that were not imported:"), d.others));
+    }
+    if d.pages > 1 {
+        n.push(format!("{} {}", tr("Only the first page was imported. Pages in the file:"), d.pages));
+    }
+    (!n.is_empty()).then(|| n.join("\n"))
 }
 
 fn today() -> String {

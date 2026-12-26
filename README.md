@@ -22,7 +22,7 @@
 ## Qué podés hacer
 
 - **Diseñar:** formas, líneas y texto con las fuentes de tu PC. Unir, restar y alinear figuras.
-- **Importar:** SVG, DXF e imágenes PNG, JPG, BMP y GIF.
+- **Importar:** CorelDRAW (CDR), SVG, DXF e imágenes PNG, JPG, BMP y GIF.
 - **Trabajar por capas:** cada color tiene su modo, velocidad, potencia y cantidad de pasadas.
 - **Ver antes de grabar:** recorrido del láser y tiempo estimado.
 - **Controlar la máquina:** marco, inicio, pausa, movimiento manual y consola GRBL.
@@ -82,6 +82,14 @@ Empezá siempre con poca potencia y sobre un descarte: los valores cambian segú
 
 </details>
 
+## Archivos de CorelDRAW
+
+OPLaser abre archivos `.cdr` sin tener CorelDRAW instalado. Está probado con las versiones 11, X4, X5, X7, 2018 y 2021. Importa formas y curvas con sus medidas reales, y pone cada color en una capa.
+
+- **Textos:** antes de guardar en Corel, seleccioná todo y convertilo a curvas (`Ctrl + Q`).
+- **Imágenes y rellenos especiales:** no se importan. Si falta algo, la app te avisa.
+- **Varias páginas:** se importa la primera que tenga dibujo.
+
 ## Seguridad
 
 > [!WARNING]
@@ -119,3 +127,5 @@ Los reportes y las mejoras son bienvenidos. Si probaste OPLaser con tu máquina,
 ## Licencia
 
 [MIT](LICENSE). El programa se entrega sin garantía.
+
+El lector de CorelDRAW ([`src/cdr.rs`](src/cdr.rs)) usa la licencia [MPL 2.0](https://mozilla.org/MPL/2.0/), porque está basado en el trabajo del proyecto [libcdr](https://wiki.documentfoundation.org/DLP/Libraries/libcdr).

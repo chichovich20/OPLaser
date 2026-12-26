@@ -3,6 +3,7 @@
 
 mod app;
 mod canvas;
+mod cdr;
 mod dialogs;
 mod dock;
 mod gcode;
