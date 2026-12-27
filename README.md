@@ -23,6 +23,7 @@
 
 - **Diseñar:** formas, líneas y texto con las fuentes de tu PC. Unir, restar y alinear figuras.
 - **Importar:** CorelDRAW (CDR), SVG, DXF e imágenes PNG, JPG, BMP y GIF.
+- **Cargar diseños de la web:** los de [op-laser.com](https://op-laser.com), sin salir de la app.
 - **Trabajar por capas:** cada color tiene su modo, velocidad, potencia y cantidad de pasadas.
 - **Ver antes de grabar:** recorrido del láser y tiempo estimado.
 - **Controlar la máquina:** marco, inicio, pausa, movimiento manual y consola GRBL.

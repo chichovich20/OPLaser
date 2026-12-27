@@ -14,6 +14,7 @@ mod import;
 mod model;
 mod rotary;
 mod ui;
+mod web;
 
 use eframe::egui;
 use std::sync::{Arc, Mutex};
@@ -37,6 +38,7 @@ impl eframe::App for Main {
         let a = &mut self.app;
         i18n::set_spanish(a.spanish);
         a.poll();
+        a.web_poll(&ctx);
         if let Some(p) = self.pending_open.take() {
             a.import_file(p);
         }
@@ -51,6 +53,9 @@ impl eframe::App for Main {
         }
         // drag & drop files
         let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        if !dropped.is_empty() {
+            a.view = app::View::Design;
+        }
         for p in dropped {
             a.import_file(p);
         }
@@ -80,11 +85,18 @@ impl eframe::App for Main {
         egui::Panel::left("toolbox").exact_size(62.0).resizable(false).frame(egui::Frame::new().fill(panel_fill).inner_margin(egui::Margin::symmetric(2, 2))).show(ui, |ui| {
             a.left_toolbox(ui);
         });
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(egui::Color32::WHITE)).show(ui, |ui| {
-            a.canvas(ui);
+        egui::Panel::top("views").exact_size(21.0).frame(egui::Frame::new().fill(panel_fill)).show(ui, |ui| {
+            ui::tab_bar(ui, &mut a.view, &[(app::View::Design, i18n::tr("My design")), (app::View::Web, i18n::tr("Load designs from the web"))]);
+        });
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(egui::Color32::WHITE)).show(ui, |ui| match a.view {
+            app::View::Design => a.canvas(ui),
+            app::View::Web => a.web_view(ui),
         });
         a.dialogs(&ctx);
-        a.shortcuts(&ctx);
+        // the keyboard shortcuts edit the drawing, which is hidden while the web designs are shown
+        if a.view == app::View::Design {
+            a.shortcuts(&ctx);
+        }
         if a.job_running || a.connected || a.reconnect.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
@@ -137,6 +149,7 @@ fn main() -> eframe::Result<()> {
     let mut open_path = None;
     let mut size = [1272.0f32, 808.0];
     let mut open_rotary = false;
+    let mut open_web = false;
     let mut demo_mark: Option<[f64; 2]> = None;
     let mut i = 1;
     while i < args.len() {
@@ -154,6 +167,9 @@ fn main() -> eframe::Result<()> {
             }
             i += 2;
             continue;
+        }
+        if args[i] == "--web" {
+            open_web = true;
         }
         if args[i] == "--rotary-setup" {
             open_rotary = true;
@@ -204,6 +220,9 @@ fn main() -> eframe::Result<()> {
                     app.dev.rotary.enabled = true;
                     app.dev.rotary_mark = Some(m);
                 }
+            }
+            if open_web {
+                app.view = app::View::Web;
             }
             if open_rotary {
                 app.open_rotary_setup();

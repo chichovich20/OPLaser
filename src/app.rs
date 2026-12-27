@@ -24,6 +24,13 @@ pub enum Tool {
     Position,
 }
 
+/// What the middle of the window shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum View {
+    Design,
+    Web,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RightTab {
     Cuts,
@@ -202,6 +209,8 @@ pub struct App {
     pub offset_delete: bool,
     /// What an imported file has that could not be imported.
     pub import_note: Option<String>,
+    pub view: View,
+    pub web: crate::web::Web,
     pub usb_scan: Option<Arc<Mutex<Option<Vec<grbl::UsbDevice>>>>>,
     pub usb_result: Option<Vec<grbl::UsbDevice>>,
     pub probe: Option<Arc<Mutex<Option<Vec<(String, Option<String>)>>>>>,
@@ -364,6 +373,8 @@ impl App {
             offset_outward: true,
             offset_delete: false,
             import_note: None,
+            view: View::Design,
+            web: Default::default(),
             usb_scan: None,
             usb_result: None,
             probe: None,

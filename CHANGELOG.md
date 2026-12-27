@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.2
+
+- Nueva pestaña **Cargar diseños de la web**: muestra los diseños de [op-laser.com](https://op-laser.com), con buscador y categorías, y los carga en la mesa con un botón.
+- La app solo se conecta a Internet cuando se abre esa pestaña.
+
 ## 1.0.1
 
 - Importa archivos de CorelDRAW (`.cdr`). Probado con archivos de las versiones 11 a 2021. Los textos hay que convertirlos a curvas antes de guardar (Ctrl+Q).

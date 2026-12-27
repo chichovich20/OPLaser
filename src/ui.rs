@@ -163,7 +163,12 @@ impl App {
                     ui.close();
                 }
                 if ui.button(tr("Import...")).clicked() {
+                    self.view = View::Design;
                     self.import_dialog();
+                    ui.close();
+                }
+                if ui.button(tr("Load designs from the web")).clicked() {
+                    self.view = View::Web;
                     ui.close();
                 }
                 ui.separator();
@@ -399,6 +404,7 @@ impl App {
     }
 
     pub fn set_tool(&mut self, t: Tool) {
+        self.view = View::Design;
         self.tool = t;
         self.pen_points.clear();
         self.drag = Drag::None;

@@ -9,7 +9,7 @@ pub const CH340_DRIVER_URL: &str = "https://www.wch-ic.com/downloads/CH341SER_EX
 pub const CP210X_DRIVER_URL: &str = "https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers?tab=downloads";
 pub const FTDI_DRIVER_URL: &str = "https://ftdichip.com/drivers/vcp-drivers/";
 
-fn open_url(url: &str) {
+pub fn open_url(url: &str) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -481,7 +481,7 @@ impl App {
                     ui.vertical_centered(|ui| ui.image((tex.id(), s * (300.0 / s.x))));
                     ui.add_space(6.0);
                 }
-                ui.heading("OPLaser 1.0.1");
+                ui.heading(concat!("OPLaser ", env!("CARGO_PKG_VERSION")));
                 ui.label(tr("Free laser design and control software for GRBL engravers."));
                 ui.label(tr("Connects over USB serial (CH340, CP210x, FTDI and native USB)."));
             });

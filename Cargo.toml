@@ -1,6 +1,6 @@
 [package]
 name = "oplaser"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2024"
 description = "Programa gratuito para diseñar y grabar con láseres GRBL"
 license = "MIT AND MPL-2.0"
@@ -14,7 +14,7 @@ path = "src/main.rs"
 [dependencies]
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "accesskit"] }
 geo = "0.33.1"
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 miniz_oxide = "0.8.9"
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -23,6 +23,13 @@ serialport = "4.10.1"
 ttf-parser = "0.25.1"
 usvg = { version = "0.50.0", default-features = false }
 epaint_default_fonts = "0.37.0"
+
+# En Windows usa el cifrado del propio sistema (Schannel)
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = "0.30"
