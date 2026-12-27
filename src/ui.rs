@@ -395,6 +395,10 @@ impl App {
                     self.show_driver = true;
                     ui.close();
                 }
+                if crate::update::available() && ui.button(tr("Check for updates")).clicked() {
+                    self.update.start(ui.ctx(), true);
+                    ui.close();
+                }
                 if ui.button(tr("About")).clicked() {
                     self.show_about = true;
                     ui.close();

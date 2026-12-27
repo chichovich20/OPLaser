@@ -14,6 +14,7 @@ mod import;
 mod model;
 mod rotary;
 mod ui;
+mod update;
 mod web;
 
 use eframe::egui;
@@ -39,6 +40,7 @@ impl eframe::App for Main {
         i18n::set_spanish(a.spanish);
         a.poll();
         a.web_poll(&ctx);
+        a.update_poll(&ctx);
         if let Some(p) = self.pending_open.take() {
             a.import_file(p);
         }
@@ -140,6 +142,8 @@ impl eframe::App for Main {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.app.save_settings();
         self.app.shutdown();
+        // after an update: open the new version once the port is free
+        self.app.update.reopen();
     }
 }
 
@@ -215,6 +219,9 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| {
             let mut app = app::App::new(cc, screenshot);
+            if !screenshot {
+                app.update.start(&cc.egui_ctx, false);
+            }
             if let Some(m) = demo_mark {
                 if screenshot {
                     app.dev.rotary.enabled = true;

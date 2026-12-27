@@ -1,6 +1,6 @@
 [package]
 name = "oplaser"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2024"
 description = "Programa gratuito para diseñar y grabar con láseres GRBL"
 license = "MIT AND MPL-2.0"
@@ -19,6 +19,7 @@ miniz_oxide = "0.8.9"
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sha2 = "0.10"
 serialport = "4.10.1"
 ttf-parser = "0.25.1"
 usvg = { version = "0.50.0", default-features = false }

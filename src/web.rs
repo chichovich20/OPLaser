@@ -112,7 +112,7 @@ fn site() -> String {
     SITE.to_string()
 }
 
-fn agent() -> ureq::Agent {
+pub fn agent() -> ureq::Agent {
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     // Windows: the system's own encryption and certificates
     let tls = if cfg!(windows) { TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build() } else { TlsConfig::default() };

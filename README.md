@@ -41,6 +41,8 @@
 3. Enchufá el láser y encendelo. OPLaser busca el puerto y se conecta solo.
 4. Si la app abre en inglés, cambiala en **Language > Español**.
 
+**Actualizaciones:** desde la versión 1.0.3, la app avisa al abrirse si hay una nueva y se actualiza sola si aceptás.
+
 **Requisitos:** Windows 10 u 11 de 64 bits y una grabadora con **GRBL**.
 
 ## Conexión y drivers

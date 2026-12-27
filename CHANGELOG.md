@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.3
+
+- Actualizaciones automáticas: al abrir, la app avisa si hay una versión nueva y, si aceptás, la descarga, la comprueba y se reinicia sola.
+- También se puede buscar a mano en **Ayuda > Buscar actualizaciones**.
+
 ## 1.0.2
 
 - Nueva pestaña **Cargar diseños de la web**: muestra los diseños de [op-laser.com](https://op-laser.com), con buscador y categorías, y los carga en la mesa con un botón.

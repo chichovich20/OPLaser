@@ -83,6 +83,7 @@ impl App {
         self.text_window(ctx);
         self.small_windows(ctx);
         self.rotary_window(ctx);
+        self.update_window(ctx);
     }
 
     fn cut_settings_window(&mut self, ctx: &egui::Context) {
@@ -768,6 +769,7 @@ impl App {
                     }
                     if ui.button(tr("Cancel")).clicked() {
                         self.confirm_close = false;
+                        self.update.cancel_restart();
                     }
                 });
             });
