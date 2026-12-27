@@ -151,7 +151,11 @@ impl App {
         let resp = ui.allocate_rect(rect, Sense::click_and_drag());
         let size_changed = self.canvas_rect.size() != rect.size();
         self.canvas_rect = rect;
-        if !self.view_init || (size_changed && self.undo.is_empty() && self.doc.shapes.is_empty()) {
+        if self.fit_frames > 0 {
+            self.fit_frames -= 1;
+            ui.ctx().request_repaint();
+            self.fit_view();
+        } else if !self.view_init || (size_changed && self.undo.is_empty() && self.doc.shapes.is_empty()) {
             self.fit_view();
         }
         let painter = ui.painter_at(rect);

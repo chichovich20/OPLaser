@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.0.4
+
+- Al importar, las formas pintadas quedan en **Relleno** y las líneas en **Línea**. Lo rojo se corta siempre al final.
+- Los SVG se importan como se ven: lo blanco no se graba y lo que está tapado tampoco.
+- **Prueba de material** (menú Herramientas): graba cuadrados con distintas velocidades y potencias, y guarda el mejor en la biblioteca.
+- **Copia automática:** si la app se cierra de golpe o se corta la luz, al abrirla de nuevo ofrece recuperar el diseño.
+
 ## 1.0.3
 
 - Actualizaciones automáticas: al abrir, la app avisa si hay una versión nueva y, si aceptás, la descarga, la comprueba y se reinicia sola.

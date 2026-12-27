@@ -486,14 +486,21 @@ pub fn build_moves(doc: &Document, dev: &DeviceSettings, opts: &JobOptions) -> V
                 emit_image(&mut b, s, img, &c, layer, off, dev, abs);
             }
         }
-        let vec_polys: Vec<Poly> = ls.iter().filter(|s| !s.is_image()).flat_map(|s| s.world_polys()).collect();
-        if vec_polys.is_empty() {
-            continue;
-        }
-        match cs.mode {
-            Mode::Line | Mode::Image => emit_lines(&mut b, vec_polys, cs, layer, off, dev, abs, opts.optimize),
-            Mode::Fill => emit_fill(&mut b, vec_polys, cs, layer, off, dev, abs),
-            Mode::OffsetFill => emit_offset_fill(&mut b, vec_polys, cs, layer, off, dev, abs, opts.optimize),
+        let mut emit = |polys: Vec<Poly>, cs: &CutSettings| {
+            if polys.is_empty() {
+                return;
+            }
+            match cs.mode {
+                Mode::Line | Mode::Image => emit_lines(&mut b, polys, cs, layer, off, dev, abs, opts.optimize),
+                Mode::Fill => emit_fill(&mut b, polys, cs, layer, off, dev, abs),
+                Mode::OffsetFill => emit_offset_fill(&mut b, polys, cs, layer, off, dev, abs, opts.optimize),
+            }
+        };
+        emit(ls.iter().filter(|s| !s.is_image() && s.test.is_none()).flat_map(|s| s.world_polys()).collect(), cs);
+        for s in ls.iter().filter(|s| !s.is_image()) {
+            if let Some([speed, power]) = s.test {
+                emit(s.world_polys(), &CutSettings { speed, max_power: power, ..cs.clone() });
+            }
         }
     }
     b.moves
@@ -751,7 +758,7 @@ mod tests {
         let mut d = Document::default();
         d.layers[0].mode = mode;
         d.layers[0].interval = 0.5;
-        d.shapes.push(Shape { id: 1, layer: 0, xf: Affine::IDENTITY, kind, group: 0, hidden: false });
+        d.shapes.push(Shape { id: 1, layer: 0, xf: Affine::IDENTITY, kind, group: 0, hidden: false, test: None });
         d
     }
 
@@ -822,10 +829,45 @@ mod tests {
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 100 50"><rect x="10" y="10" width="20" height="10" stroke="red" fill="none"/><circle cx="60" cy="25" r="10" stroke="blue" fill="none"/></svg>"#;
         let r = crate::import::import_svg(svg).unwrap();
         assert_eq!(r.len(), 2);
-        assert_eq!(r[0].0, 2); // red layer
+        assert_eq!((r[0].layer, r[0].filled), (2, Some(false))); // red layer
+        // what is seen: white hides without burning, and what is on top hides what is below
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><path d="M10 10H50V50H10Z"/><rect x="20" y="20" width="10" height="10" fill="white"/><rect x="40" y="40" width="20" height="20"/><path d="M70 70H90V90H70ZM75 75H85V85H75Z"/><rect x="5" y="5" width="90" height="90" fill="none" stroke="red"/></svg>"##;
+        let r = crate::import::import_svg(svg).unwrap();
+        assert_eq!(r.iter().map(|i| (i.layer, i.filled)).collect::<Vec<_>>(), [(0, Some(true)), (0, Some(true)), (0, Some(true)), (2, Some(false))]);
+        let all: Vec<Poly> = r.iter().filter(|i| i.layer == 0).flat_map(|i| i.polys.clone()).collect();
+        let burned = |x: f64, y: f64| crossings(&all, 100.0 - y).iter().filter(|c| **c < x).count() % 2 == 1;
+        assert!(burned(15.0, 15.1) && burned(45.0, 45.1) && burned(55.0, 55.1) && burned(80.0, 80.1), "the overlap and the inner square are painted");
+        assert!(!burned(25.0, 25.1) && !burned(5.0, 5.1) && !burned(65.0, 65.1));
         let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n10\n0\nCIRCLE\n8\n0\n10\n5\n20\n5\n40\n2\n0\nENDSEC\n0\nEOF\n";
         let r = crate::import::import_dxf(dxf).unwrap();
         assert_eq!(r[0].1.len(), 2);
+    }
+
+    #[test]
+    fn material_test_and_layer_order() {
+        let mut d = Document::default();
+        let mut add = |d: &mut Document, layer: usize, x: f64, test| {
+            let id = d.new_id();
+            d.shapes.push(Shape { id, layer, xf: Affine::translate(x, 0.0), kind: Kind::Path(vec![rect_poly(0.0, 0.0, 5.0, 5.0, 0.0)]), group: 0, hidden: false, test });
+        };
+        add(&mut d, 0, 0.0, Some([20.0, 40.0]));
+        add(&mut d, 0, 10.0, Some([50.0, 80.0]));
+        add(&mut d, 0, 20.0, None);
+        let o = JobOptions { selected_only: false, selection: Default::default(), optimize: true, start_from: StartFrom::Absolute, job_origin: 0, use_selection_origin: false, current_pos: [0.0; 2], user_origin: [0.0; 2] };
+        let m = build_moves(&d, &DeviceSettings::default(), &o);
+        let at = |x0: f64| m.iter().filter(|m| !m.rapid && m.x >= x0 && m.x <= x0 + 5.0).map(|m| (m.power, m.feed)).collect::<Vec<_>>();
+        assert!(at(0.0).iter().all(|v| *v == (40.0, 1200.0)) && at(10.0).iter().all(|v| *v == (80.0, 3000.0)) && at(20.0).iter().all(|v| *v == (20.0, 600.0)));
+        assert_eq!((at(0.0).len(), at(10.0).len(), at(20.0).len()), (4, 4, 4));
+        let t = TestGrid::engrave();
+        assert_eq!((t.power_at(0), t.power_at(4), t.speed_at(2)), (20.0, 100.0, 150.0));
+        assert!(t.corner(4, 0)[1].abs() < 1e-9 && (t.corner(0, 4)[0] + t.size - t.total()[0]).abs() < 1e-9);
+        // engraving goes before the red cut, even when it arrives later
+        add(&mut d, 2, 0.0, None);
+        d.place_new_layers(&[2]);
+        add(&mut d, 5, 0.0, None);
+        d.layers[5].mode = Mode::Fill;
+        d.place_new_layers(&[5]);
+        assert_eq!(d.used_layers(), [5, 0, 2]);
     }
 
     #[test]

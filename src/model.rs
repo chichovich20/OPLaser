@@ -219,6 +219,9 @@ pub struct Shape {
     pub group: u64,
     #[serde(default)]
     pub hidden: bool,
+    /// Square of a material test: its own [speed mm/s, power %] instead of the layer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test: Option<[f64; 2]>,
 }
 
 impl Shape {
@@ -336,6 +339,9 @@ impl CutSettings {
     }
 }
 
+/// The layer of red lines: by custom, the ones that are cut.
+pub const RED: usize = 2;
+
 pub const PALETTE: [[u8; 3]; 30] = [
     [0, 0, 0],
     [0, 0, 255],
@@ -404,6 +410,22 @@ impl Document {
             }
         }
         out
+    }
+    /// Places layers that just got their first shapes: engraving first, red (cutting) lines last.
+    pub fn place_new_layers(&mut self, new: &[usize]) {
+        let rank = |l: usize| match self.layers[l].mode {
+            Mode::Line => 1 + (l == RED) as u8,
+            _ => 0,
+        };
+        let mut order: Vec<usize> = self.used_layers();
+        order.retain(|l| !new.contains(l));
+        let mut new: Vec<usize> = new.to_vec();
+        new.sort_by_key(|l| (rank(*l), *l));
+        for l in new {
+            let at = order.iter().position(|o| rank(*o) > rank(l)).unwrap_or(order.len());
+            order.insert(at, l);
+        }
+        self.order = order;
     }
     pub fn move_layer(&mut self, layer: usize, up: bool) {
         let mut o = self.used_layers();
@@ -591,6 +613,53 @@ pub struct LibraryEntry {
     pub material: String,
     pub thickness: String,
     pub settings: CutSettings,
+}
+
+/// Grid of squares burned with different speeds and powers, to find the best one for a material.
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct TestGrid {
+    pub fill: bool,
+    pub power: [f64; 2],
+    pub cols: usize,
+    pub speed: [f64; 2],
+    pub rows: usize,
+    pub size: f64,
+    pub gap: f64,
+    pub interval: f64,
+    pub passes: u32,
+    pub text_speed: f64,
+    pub text_power: f64,
+}
+
+impl TestGrid {
+    pub fn engrave() -> Self {
+        TestGrid { fill: true, power: [20.0, 100.0], cols: 5, speed: [50.0, 250.0], rows: 5, size: 10.0, gap: 3.0, interval: 0.1, passes: 1, text_speed: 30.0, text_power: 30.0 }
+    }
+    pub fn cut() -> Self {
+        TestGrid { fill: false, power: [60.0, 100.0], cols: 5, speed: [2.0, 10.0], rows: 5, ..Self::engrave() }
+    }
+    fn step(range: [f64; 2], n: usize, i: usize) -> f64 {
+        let v = if n < 2 { range[0] } else { range[0] + (range[1] - range[0]) * i as f64 / (n - 1) as f64 };
+        (v * 10.0).round() / 10.0
+    }
+    pub fn power_at(&self, col: usize) -> f64 {
+        Self::step(self.power, self.cols, col)
+    }
+    pub fn speed_at(&self, row: usize) -> f64 {
+        Self::step(self.speed, self.rows, row)
+    }
+    /// Room for the numbers at the left and on top, mm.
+    pub const LEFT: f64 = 15.0;
+    pub const TOP: f64 = 11.0;
+    pub fn total(&self) -> [f64; 2] {
+        let c = self.size + self.gap;
+        [Self::LEFT + self.cols as f64 * c - self.gap, Self::TOP + self.rows as f64 * c - self.gap]
+    }
+    /// Left bottom corner of a square, from the left bottom of the whole test (first row on top).
+    pub fn corner(&self, row: usize, col: usize) -> P {
+        let c = self.size + self.gap;
+        [Self::LEFT + col as f64 * c, self.total()[1] - Self::TOP - row as f64 * c - self.size]
+    }
 }
 
 // ---------- basic shapes ----------

@@ -268,6 +268,11 @@ impl App {
                     }
                 }
                 ui.separator();
+                if ui.button(tr("Material Test...")).clicked() {
+                    self.material.open = true;
+                    ui.close();
+                }
+                ui.separator();
                 if ui.button(tr("Offset Shapes...")).clicked() {
                     self.show_offset = true;
                     ui.close();

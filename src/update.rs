@@ -278,7 +278,7 @@ impl App {
 
     pub fn update_window(&mut self, ctx: &egui::Context) {
         // never in the way of a job, nor on top of the question about unsaved changes
-        if matches!(self.update.state, State::Idle | State::Checking) || self.job_running || self.confirm_close || self.update.restart.is_some() {
+        if matches!(self.update.state, State::Idle | State::Checking) || self.job_running || self.confirm_close || self.autosave.asking() || self.update.restart.is_some() {
             return;
         }
         let mut install = None;

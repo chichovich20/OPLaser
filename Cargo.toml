@@ -1,6 +1,6 @@
 [package]
 name = "oplaser"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 description = "Programa gratuito para diseñar y grabar con láseres GRBL"
 license = "MIT AND MPL-2.0"

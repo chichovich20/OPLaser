@@ -2,6 +2,7 @@
 // OPLaser: free laser design & GRBL control software.
 
 mod app;
+mod autosave;
 mod canvas;
 mod cdr;
 mod dialogs;
@@ -11,6 +12,7 @@ mod grbl;
 mod i18n;
 mod icons;
 mod import;
+mod material;
 mod model;
 mod rotary;
 mod ui;
@@ -41,6 +43,7 @@ impl eframe::App for Main {
         a.poll();
         a.web_poll(&ctx);
         a.update_poll(&ctx);
+        a.autosave_poll(&ctx);
         if let Some(p) = self.pending_open.take() {
             a.import_file(p);
         }
@@ -141,6 +144,7 @@ impl eframe::App for Main {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.app.save_settings();
+        self.app.autosave.finish();
         self.app.shutdown();
         // after an update: open the new version once the port is free
         self.app.update.reopen();
@@ -221,6 +225,7 @@ fn main() -> eframe::Result<()> {
             let mut app = app::App::new(cc, screenshot);
             if !screenshot {
                 app.update.start(&cc.egui_ctx, false);
+                app.autosave = autosave::Autosave::start(app::settings_path().with_file_name("copias"));
             }
             if let Some(m) = demo_mark {
                 if screenshot {

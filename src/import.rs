@@ -90,42 +90,110 @@ fn flatten_path(path: &usvg::tiny_skia_path::Path, xf: &usvg::Transform, scale: 
     polys
 }
 
-fn walk_group(g: &usvg::Group, scale: f64, page_h: f64, out: &mut Vec<(usize, Vec<Poly>)>) {
+/// One imported drawing: its color layer and lines, in mm with y up.
+pub struct Item {
+    pub layer: usize,
+    pub polys: Vec<Poly>,
+    /// Painted inside (Some(true)), only lines (Some(false)), or the file does not say (None).
+    pub filled: Option<bool>,
+}
+
+struct SvgItem {
+    rgb: [u8; 3],
+    polys: Vec<Poly>,
+    filled: bool,
+    nonzero: bool,
+    bbox: BBox,
+}
+
+fn solid(p: &usvg::Paint) -> Option<[u8; 3]> {
+    match p {
+        usvg::Paint::Color(c) => Some([c.red, c.green, c.blue]),
+        _ => None,
+    }
+}
+
+fn walk_group(g: &usvg::Group, scale: f64, page_h: f64, out: &mut Vec<SvgItem>) {
     for node in g.children() {
         match node {
             usvg::Node::Group(gg) => walk_group(gg, scale, page_h, out),
             usvg::Node::Path(p) => {
-                let color = p
-                    .stroke()
-                    .and_then(|s| match s.paint() {
-                        usvg::Paint::Color(c) => Some([c.red, c.green, c.blue]),
-                        _ => None,
-                    })
-                    .or_else(|| {
-                        p.fill().and_then(|f| match f.paint() {
-                            usvg::Paint::Color(c) => Some([c.red, c.green, c.blue]),
-                            _ => None,
-                        })
-                    })
-                    .unwrap_or([0, 0, 0]);
                 let polys = flatten_path(p.data(), &p.abs_transform(), scale, page_h);
-                if !polys.is_empty() {
-                    out.push((nearest_layer(color), polys));
+                if polys.is_empty() {
+                    continue;
                 }
+                let mut bbox = BBox::empty();
+                polys.iter().flat_map(|p| &p.pts).for_each(|q| bbox.add(*q));
+                let line = p.stroke().map(|s| solid(s.paint()).unwrap_or([0; 3]));
+                if let Some(f) = p.fill().filter(|f| f.opacity().get() > 0.0) {
+                    let rgb = solid(f.paint()).unwrap_or([0; 3]);
+                    // SVG paints open shapes as if they were closed
+                    let inside: Vec<Poly> = polys.iter().filter(|p| p.pts.len() > 2).map(|p| Poly { pts: p.pts.clone(), closed: true }).collect();
+                    if !inside.is_empty() {
+                        out.push(SvgItem { rgb, polys: inside, filled: true, nonzero: f.rule() == usvg::FillRule::NonZero, bbox });
+                    }
+                    // an outline of the same color is part of the painted shape
+                    if line.is_none_or(|l| nearest_layer(l) == nearest_layer(rgb)) {
+                        continue;
+                    }
+                }
+                out.push(SvgItem { rgb: line.unwrap_or([0; 3]), polys, filled: false, nonzero: false, bbox });
             }
             _ => {}
         }
     }
 }
 
-/// Returns (layer, polylines) in mm with y up.
-pub fn import_svg(data: &[u8]) -> Result<Vec<(usize, Vec<Poly>)>, String> {
+fn area(polys: &[Poly], nonzero: bool) -> geo::MultiPolygon<f64> {
+    use geo::algorithm::bool_ops::{BooleanOps, FillRule, OpType};
+    let rings = polys.iter().map(|p| geo::Polygon::new(p.pts.iter().map(|q| geo::Coord { x: q[0], y: q[1] }).collect(), vec![])).collect();
+    let none = geo::MultiPolygon::<f64>::new(vec![]);
+    geo::MultiPolygon::new(rings).boolean_op_with_fill_rule(&none, OpType::Union, if nonzero { FillRule::NonZero } else { FillRule::EvenOdd })
+}
+
+/// What is painted on top hides what is below, and white hides without burning: the result is what is seen.
+fn visible(items: &mut Vec<SvgItem>) {
+    use geo::BooleanOps;
+    let white = |i: &SvgItem| i.filled && i.rgb.iter().all(|c| *c >= 245);
+    if items.iter().all(white) {
+        // white drawing made for a dark background
+        items.iter_mut().for_each(|i| i.rgb = [0; 3]);
+    }
+    let points: usize = items.iter().filter(|i| i.filled).map(|i| i.polys.iter().map(|p| p.pts.len()).sum::<usize>()).sum();
+    if points < 1_500_000 {
+        let touch = |a: &BBox, b: &BBox| a.min[0] < b.max[0] && b.min[0] < a.max[0] && a.min[1] < b.max[1] && b.min[1] < a.max[1];
+        let mut work = 0;
+        for k in 0..items.len() {
+            if !items[k].filled {
+                continue;
+            }
+            // Fill mode counts crossings (even-odd): files that use the other rule are rewritten
+            if items[k].nonzero && items[k].polys.len() > 1 {
+                items[k].polys = crate::gcode::multipolygon_to_polys(&area(&items[k].polys, true));
+            }
+            let below: Vec<usize> = (0..k).filter(|&j| items[j].filled && !items[j].polys.is_empty() && !white(&items[j]) && touch(&items[j].bbox, &items[k].bbox)).collect();
+            if below.is_empty() || work > 4_000_000 {
+                continue;
+            }
+            let top = area(&items[k].polys, false);
+            for j in below {
+                work += items[j].polys.iter().map(|p| p.pts.len()).sum::<usize>();
+                let left = area(&items[j].polys, false).difference(&top);
+                items[j].polys = crate::gcode::multipolygon_to_polys(&left);
+            }
+        }
+    }
+    items.retain(|i| !white(i) && !i.polys.is_empty());
+}
+
+pub fn import_svg(data: &[u8]) -> Result<Vec<Item>, String> {
     let tree = usvg::Tree::from_data(data, &usvg::Options::default()).map_err(|e| e.to_string())?;
     let scale = 25.4 / 96.0; // usvg units are CSS px
     let page_h = tree.size().height() as f64 * scale;
     let mut out = vec![];
     walk_group(tree.root(), scale, page_h, &mut out);
-    Ok(out)
+    visible(&mut out);
+    Ok(out.into_iter().map(|i| Item { layer: nearest_layer(i.rgb), polys: i.polys, filled: Some(i.filled) }).collect())
 }
 
 // ---------------- DXF (basic entities) ----------------

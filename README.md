@@ -28,6 +28,8 @@
 - **Ver antes de grabar:** recorrido del láser y tiempo estimado.
 - **Controlar la máquina:** marco, inicio, pausa, movimiento manual y consola GRBL.
 - **Guardar tus ajustes:** biblioteca de materiales.
+- **Encontrar los valores de cada material** con una grilla de prueba.
+- **Recuperar el diseño** si se corta la luz o la app se cierra de golpe.
 - **Usar un rotativo** para piezas cilíndricas.
 
 | Ajustes de cada capa | Vista previa |

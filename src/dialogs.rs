@@ -83,6 +83,8 @@ impl App {
         self.text_window(ctx);
         self.small_windows(ctx);
         self.rotary_window(ctx);
+        self.material_window(ctx);
+        self.recover_window(ctx);
         self.update_window(ctx);
     }
 

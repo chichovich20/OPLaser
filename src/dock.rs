@@ -149,9 +149,9 @@ impl App {
                 let cs = &self.doc.layers[l];
                 let f = egui::FontId::proportional(12.0);
                 let tc = Color32::from_gray(20);
-                ui.painter().text(pos2(row.left() + 34.0, row.center().y), egui::Align2::LEFT_CENTER, &cs.name, f.clone(), tc);
+                ui.painter().text(pos2(row.left() + 34.0, row.center().y), egui::Align2::LEFT_CENTER, crate::ui::elide(ui, &cs.name, &f, 36.0), f.clone(), tc);
                 ui.painter().text(pos2(row.left() + 72.0, row.center().y), egui::Align2::LEFT_CENTER, tr(cs.mode.label()), f.clone(), tc);
-                ui.painter().text(pos2(row.left() + 112.0, row.center().y), egui::Align2::LEFT_CENTER, format!("{:.1}/{:.1}", cs.speed, cs.max_power), f.clone(), tc);
+                ui.painter().text(pos2(row.left() + 175.0, row.center().y), egui::Align2::RIGHT_CENTER, format!("{:.1}/{:.1}", cs.speed, cs.max_power), f.clone(), tc);
                 for (k, on, x) in [(0, cs.output, 186.0), (1, cs.show, 230.0)] {
                     let br = Rect::from_center_size(pos2(row.left() + x, row.center().y), vec2(13.0, 13.0));
                     let bresp = ui.interact(br, ui.scope_id().with(("lt", l, k)), Sense::click());

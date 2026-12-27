@@ -88,6 +88,10 @@ pub struct Settings {
     pub show_grid: bool,
     #[serde(default)]
     pub user_origin: [f64; 2],
+    #[serde(default)]
+    pub test_grid: Option<TestGrid>,
+    #[serde(default)]
+    pub last_test: Option<TestGrid>,
 }
 
 /// Something that replaces the current design (asks first when there are unsaved changes).
@@ -96,6 +100,8 @@ pub enum Replace {
     New,
     Open,
     Load(PathBuf),
+    /// A clean page with the material test.
+    Test,
 }
 
 pub struct Preview {
@@ -121,6 +127,8 @@ pub struct App {
     pub zoom: f32,
     pub view_origin: egui::Vec2, // screen offset of design (0,0) from canvas rect min
     pub view_init: bool,
+    /// Fit the view during the next frames, while the bars around it settle to their size.
+    pub fit_frames: u8,
     pub canvas_rect: egui::Rect,
     pub drag: Drag,
     pub cur_layer: usize,
@@ -212,6 +220,11 @@ pub struct App {
     pub view: View,
     pub web: crate::web::Web,
     pub update: crate::update::Update,
+    pub autosave: crate::autosave::Autosave,
+    pub material: crate::material::MaterialTest,
+    pub test_grid: TestGrid,
+    /// The test that was created last, to choose its best square.
+    pub last_test: Option<TestGrid>,
     pub usb_scan: Option<Arc<Mutex<Option<Vec<grbl::UsbDevice>>>>>,
     pub usb_result: Option<Vec<grbl::UsbDevice>>,
     pub probe: Option<Arc<Mutex<Option<Vec<(String, Option<String>)>>>>>,
@@ -289,6 +302,7 @@ impl App {
             zoom: 4.0,
             view_origin: egui::vec2(80.0, 600.0),
             view_init: false,
+            fit_frames: 0,
             canvas_rect: egui::Rect::NOTHING,
             drag: Drag::None,
             cur_layer: 0,
@@ -377,6 +391,10 @@ impl App {
             view: View::Design,
             web: Default::default(),
             update: Default::default(),
+            autosave: Default::default(),
+            material: Default::default(),
+            test_grid: settings.test_grid.unwrap_or_else(TestGrid::engrave),
+            last_test: settings.last_test,
             usb_scan: None,
             usb_result: None,
             probe: None,
@@ -431,6 +449,8 @@ impl App {
             var_text: self.var_text.clone(),
             show_grid: false,
             user_origin: self.user_origin,
+            test_grid: Some(self.test_grid.clone()),
+            last_test: self.last_test.clone(),
         };
         let p = settings_path();
         if let Some(d) = p.parent() {
@@ -549,7 +569,7 @@ impl App {
 
     pub fn add_shape(&mut self, kind: Kind, xf: Affine) -> u64 {
         let id = self.doc.new_id();
-        self.doc.shapes.push(Shape { id, layer: self.cur_layer, xf, kind, group: 0, hidden: false });
+        self.doc.shapes.push(Shape { id, layer: self.cur_layer, xf, kind, group: 0, hidden: false, test: None });
         id
     }
 
@@ -737,7 +757,7 @@ impl App {
         self.sel.clear();
         if !result.is_empty() {
             let id = self.doc.new_id();
-            self.doc.shapes.push(Shape { id, layer, xf: Affine::IDENTITY, kind: Kind::Path(result), group: 0, hidden: false });
+            self.doc.shapes.push(Shape { id, layer, xf: Affine::IDENTITY, kind: Kind::Path(result), group: 0, hidden: false, test: None });
             self.sel.insert(id);
         }
     }
@@ -758,7 +778,7 @@ impl App {
         self.sel.clear();
         if !res.is_empty() {
             let id = self.doc.new_id();
-            self.doc.shapes.push(Shape { id, layer: shapes[0].layer, xf: Affine::IDENTITY, kind: Kind::Path(res), group: 0, hidden: false });
+            self.doc.shapes.push(Shape { id, layer: shapes[0].layer, xf: Affine::IDENTITY, kind: Kind::Path(res), group: 0, hidden: false, test: None });
             self.sel.insert(id);
         }
     }
@@ -899,6 +919,10 @@ impl App {
             Replace::New => self.new_doc(),
             Replace::Open => self.open_project(),
             Replace::Load(p) => self.load_project(p),
+            Replace::Test => {
+                self.new_doc();
+                self.create_material_test();
+            }
         }
     }
 
@@ -920,16 +944,19 @@ impl App {
             Ok(d) => {
                 self.checkpoint();
                 self.doc = d;
-                while self.doc.layers.len() < 30 {
-                    let n = self.doc.layers.len();
-                    self.doc.layers.push(CutSettings::new(n));
-                }
+                self.fill_missing_layers();
                 self.sel.clear();
                 self.file_path = Some(p);
                 self.dirty = false;
                 self.rerender_texts();
             }
             Err(e) => self.flash(format!("{}: {}", tr("Could not open file"), e)),
+        }
+    }
+    pub fn fill_missing_layers(&mut self) {
+        while self.doc.layers.len() < 30 {
+            let n = self.doc.layers.len();
+            self.doc.layers.push(CutSettings::new(n));
         }
     }
     pub fn save_project(&mut self, save_as: bool) {
@@ -980,10 +1007,10 @@ impl App {
                         if d.shapes.is_empty() {
                             return Err(note.take().unwrap_or_else(|| tr("the drawing is empty").into()));
                         }
-                        Ok(d.shapes.into_iter().map(|(c, polys)| (import::nearest_layer(c), polys)).collect())
+                        Ok(d.shapes.into_iter().zip(d.filled).map(|((c, polys), f)| import::Item { layer: import::nearest_layer(c), polys, filled: f.then_some(true) }).collect())
                     })
                 } else {
-                    std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|d| import::import_dxf(&d))
+                    std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|d| import::import_dxf(&d)).map(|v| v.into_iter().map(|(layer, polys)| import::Item { layer, polys, filled: None }).collect())
                 };
                 match res {
                     Ok(items) => {
@@ -992,12 +1019,20 @@ impl App {
                         self.doc.next_group += 1;
                         let g = self.doc.next_group;
                         let multi = items.len() > 1;
-                        for (layer, polys) in items {
+                        let before = self.doc.used_layers();
+                        let mut chosen: HashMap<(usize, Option<bool>), usize> = HashMap::new();
+                        for import::Item { layer, polys, filled } in items {
+                            let layer = *chosen.entry((layer, filled)).or_insert_with(|| self.layer_for(layer, filled));
                             let id = self.doc.new_id();
-                            self.doc.shapes.push(Shape { id, layer, xf: Affine::IDENTITY, kind: Kind::Path(polys), group: if multi { g } else { 0 }, hidden: false });
+                            self.doc.shapes.push(Shape { id, layer, xf: Affine::IDENTITY, kind: Kind::Path(polys), group: if multi { g } else { 0 }, hidden: false, test: None });
                             self.sel.insert(id);
                         }
+                        let new: Vec<usize> = self.doc.used_layers().into_iter().filter(|l| !before.contains(l)).collect();
+                        self.doc.place_new_layers(&new);
                         self.place_selection_in_view();
+                        if chosen.keys().any(|k| k.1 == Some(true)) {
+                            self.flash(tr("The painted shapes were set to Fill. To cut their outline, change the layer to Line."));
+                        }
                         if let Some(n) = note {
                             self.log(&n);
                             self.import_note = Some(n);
@@ -1013,7 +1048,7 @@ impl App {
                     let h = img.size_mm[1];
                     let id = self.doc.new_id();
                     let layer = self.image_layer();
-                    self.doc.shapes.push(Shape { id, layer, xf: Affine::translate(0.0, 0.0), kind: Kind::Image(img), group: 0, hidden: false });
+                    self.doc.shapes.push(Shape { id, layer, xf: Affine::translate(0.0, 0.0), kind: Kind::Image(img), group: 0, hidden: false, test: None });
                     let _ = h;
                     self.sel.insert(id);
                     self.place_selection_in_view();
@@ -1022,6 +1057,29 @@ impl App {
             },
             _ => self.flash(tr("Unsupported file type")),
         }
+    }
+
+    /// Layer for an imported drawing: painted shapes go to a Fill layer and lines to a Line one,
+    /// without changing the layers that already have something.
+    fn layer_for(&mut self, layer: usize, filled: Option<bool>) -> usize {
+        // red is for cutting, however it was drawn
+        let Some(filled) = filled.map(|f| f && layer != RED) else { return layer };
+        let used = self.doc.used_layers();
+        let fits = |m: Mode| if filled { matches!(m, Mode::Fill | Mode::OffsetFill) } else { m == Mode::Line };
+        let l = if !used.contains(&layer) || fits(self.doc.layers[layer].mode) {
+            layer
+        } else {
+            let free = |l: &usize| *l != RED && !used.contains(l);
+            (0..30).find(free).unwrap_or(layer)
+        };
+        let cs = &mut self.doc.layers[l];
+        if !used.contains(&l) && !fits(cs.mode) {
+            cs.mode = if filled { Mode::Fill } else { Mode::Line };
+            if filled && cs.speed == CutSettings::new(l).speed {
+                cs.speed = 100.0; // the normal speed of a line would take hours
+            }
+        }
+        l
     }
 
     fn image_layer(&mut self) -> usize {

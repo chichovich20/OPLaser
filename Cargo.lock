@@ -2500,7 +2500,7 @@ dependencies = [
 
 [[package]]
 name = "oplaser"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "eframe",
  "epaint_default_fonts",

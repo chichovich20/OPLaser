@@ -16,6 +16,8 @@ use std::collections::HashMap;
 pub struct CdrDrawing {
     /// Outline (or else fill) color and lines, in mm with y up, from the bottom left of the page.
     pub shapes: Vec<([u8; 3], Vec<Poly>)>,
+    /// For each shape: it only has a fill, without an outline.
+    pub filled: Vec<bool>,
     /// Things this reader does not import.
     pub texts: usize,
     pub images: usize,
@@ -429,6 +431,7 @@ impl Reader {
         let line = o.outline.and_then(|i| self.outlines.get(&i)).filter(|l| l.visible).map(|l| l.color);
         let c = line.or_else(|| o.fill.and_then(|i| self.fills.get(&i)).copied());
         let rgb = c.map(|c| self.rgb(c)).unwrap_or([0, 0, 0]);
+        self.out.filled.push(line.is_none() && c.is_some());
         self.out.shapes.push((rgb, polys));
     }
 

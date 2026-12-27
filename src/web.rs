@@ -325,11 +325,14 @@ impl App {
         }
         let title = self.web.loading.take().map(|d| d.titulo).unwrap_or_default();
         self.set_tool(Tool::Select); // also goes back to the drawing
-        self.view_init = false; // fitted when the drawing is shown, once its size is known
+        self.fit_frames = 4;
+        let fill = self.message.take().map(|m| m.0);
         let mut m = format!("{} {title}", tr("Design loaded:"));
         let b = self.sel_bbox();
         if b.max[0] - b.min[0] > self.dev.width || b.max[1] - b.min[1] > self.dev.height {
             m += &format!(". {}", tr("It is larger than your work area"));
+        } else if let Some(f) = fill {
+            m += &format!(". {f}");
         }
         self.flash(m);
     }
